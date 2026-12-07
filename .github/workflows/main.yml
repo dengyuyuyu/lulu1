@@ -1,0 +1,40 @@
+name: Build iOS
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: 解压
+        run: |
+          mkdir -p proj
+          if [ -f project.yml ]; then
+            cp project.yml proj/
+            cp -r Lulu proj/
+          else
+            unzip -q *.zip -d unpack
+            p=$(find unpack -maxdepth 3 -name project.yml -print -quit)
+            cp -r "$(dirname "$p")"/. proj/
+          fi
+          ls proj
+      - run: brew install xcodegen
+      - name: 生成工程
+        run: cd proj && xcodegen generate
+      - name: 编译
+        run: |
+          cd proj
+          xcodebuild -project LuluClean.xcodeproj -scheme LuluClean \
+            -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+      - name: 打包
+        run: |
+          cd proj
+          mkdir -p Payload
+          cp -r build/Build/Products/Release-iphoneos/LuluClean.app Payload/
+          zip -qry Lulu.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lulu-ipa
+          path: proj/Lulu.ipa
